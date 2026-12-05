@@ -1,0 +1,165 @@
+@import url('https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Nunito:wght@400;600;700;800&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #79b5e0;
+  --surface: #ffffff;
+  --text: #1d2733;
+  --dim: #4c6070;
+  --border: #1d2733;
+  --accent: #58b02c;
+  --radius: 10px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2rem;
+  }
+  body { font-family: "Nunito", system-ui, sans-serif; }
+}
+
+.font-display { font-family: "Silkscreen", "Courier New", monospace; }
+
+/* Chunky game panel: hard offset shadow, thick outline — reads as a game, not a dashboard. */
+.vc-panel {
+  border-width: 2px;
+  border-radius: 4px;
+  box-shadow: 4px 4px 0 rgba(29, 39, 51, 0.78);
+}
+.vc-panel-dark {
+  border-width: 2px;
+  border-radius: 4px;
+  box-shadow: 3px 3px 0 rgba(10, 15, 20, 0.6);
+  color: #f4f8fb;
+}
+.vc-btn {
+  border-width: 2px;
+  border-radius: 3px;
+  box-shadow: 0 3px 0 #1d2733;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.vc-btn-green { background: #58b02c; color: #fff; text-shadow: 1px 1px 0 rgba(0,0,0,0.35); }
+.vc-btn-blue { background: #3d8fe8; color: #fff; text-shadow: 1px 1px 0 rgba(0,0,0,0.35); }
+.vc-btn-sand { background: #f2c14e; color: #1d2733; }
+.vc-btn-white { background: #fffdf5; color: #1d2733; }
+.vc-btn-red { background: #d84a4a; color: #fff; text-shadow: 1px 1px 0 rgba(0,0,0,0.35); }
+
+.vc-slot {
+  border-radius: 2px;
+  border-width: 2px;
+  background: rgba(16, 19, 24, 0.82);
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  flex: none;
+}
+.vc-slot[data-selected="true"] {
+  border-color: #fff;
+  box-shadow:
+    inset 0 0 0 2px #1d2733,
+    0 0 0 2px #f7f7f7,
+    0 0 10px rgba(255, 255, 255, 0.55);
+}
+.vc-slot .vc-count {
+  position: absolute; right: 2px; bottom: 0;
+  font-family: "Silkscreen", monospace; font-size: 12px; color: #fff;
+  text-shadow: 1px 1px 0 #000;
+}
+.vc-slot .vc-num {
+  position: absolute; left: 3px; top: 1px;
+  font-size: 10px; font-weight: 800; color: rgba(255,255,255,0.75);
+}
+
+.vc-icon {
+  image-rendering: pixelated;
+  background-repeat: no-repeat;
+  flex: none;
+}
+
+canvas.vc-canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: block;
+  width: 100%; height: 100%;
+}
+
+.vc-touchbtn {
+  width: 60px; height: 60px;
+  border-radius: 9999px;
+  background: rgba(23, 32, 43, 0.55);
+  border: 2px solid rgba(255,255,255,0.65);
+  color: #fff;
+  font-family: "Silkscreen", monospace;
+  font-size: 11px;
+  display: flex; align-items: center; justify-content: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.vc-touchbtn:active { background: rgba(88, 176, 44, 0.75); }
+
+/* Chrome shine — the Chrome edition's polished metallic finish, applied to
+   panels and buttons when the setting is on (the default in the combined
+   game). Purely cosmetic: same layout, same colours, extra sheen. */
+.vc-chrome .vc-panel {
+  background: linear-gradient(155deg, #ffffff 0%, #fffdf5 42%, #e9eff4 80%, #d9e4ec 100%);
+  box-shadow: 5px 5px 0 rgba(29, 39, 51, 0.9), inset 0 2px 0 rgba(255, 255, 255, 0.95), inset 0 -12px 20px rgba(110, 145, 170, 0.16);
+}
+.vc-chrome .vc-panel-dark {
+  background: linear-gradient(155deg, rgba(56, 72, 90, 0.92) 0%, rgba(23, 32, 43, 0.9) 55%, rgba(40, 55, 72, 0.92) 100%);
+  box-shadow: 4px 4px 0 rgba(10, 15, 20, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -10px 18px rgba(0, 0, 0, 0.25);
+}
+.vc-chrome .vc-btn-green { background: linear-gradient(180deg, #7fd151 0%, #58b02c 55%, #45931f 100%); }
+.vc-chrome .vc-btn-blue { background: linear-gradient(180deg, #66abf3 0%, #3d8fe8 55%, #2e73c3 100%); }
+.vc-chrome .vc-btn-sand { background: linear-gradient(180deg, #ffd976 0%, #f2c14e 55%, #dda82d 100%); }
+.vc-chrome .vc-btn-white { background: linear-gradient(180deg, #ffffff 0%, #fffdf5 55%, #e4ecf1 100%); }
+.vc-chrome .vc-btn-red { background: linear-gradient(180deg, #e96d6d 0%, #d84a4a 55%, #ba3434 100%); }
+.vc-chrome .vc-slot { background: linear-gradient(160deg, rgba(52, 68, 86, 0.78), rgba(20, 28, 38, 0.72) 60%, rgba(38, 52, 68, 0.78)); }
+
+/* Mode cards lift a touch on hover-capable pointers (touch keeps them still). */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .vc-mode-card { transition: transform 120ms ease, box-shadow 120ms ease; }
+  .vc-mode-card:hover { transform: translateY(-3px); box-shadow: 7px 8px 0 rgba(29, 39, 51, 0.9); }
+}
+@keyframes vc-toast-in { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.vc-toast { animation: vc-toast-in 220ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .vc-toast { animation: none; }
+}
+
+@keyframes vc-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.vc-bob { animation: vc-bob 3.2s ease-in-out infinite; }
+@keyframes vc-drift { from { transform: translateX(-15vw); } to { transform: translateX(115vw); } }
+.vc-cloud { position: absolute; background: rgba(255,255,255,0.9); border-radius: 6px; animation: vc-drift linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .vc-bob, .vc-cloud { animation: none; }
+}
