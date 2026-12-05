@@ -210,7 +210,13 @@ type Screen =
   | { type: "custom"; creation: Creation; session: number };
 
 export function App() {
-  const [screen, setScreen] = useState<Screen | null>(null);
+  const [screen, setScreen] = useState<Screen | null>(() => {
+    try {
+      const requested = new URLSearchParams(window.location.search).get("mode") as ModeId | null;
+      if (requested && MODE_ORDER.includes(requested)) return { type: "mode", mode: requested, session: Date.now() };
+    } catch { /* fallback to Survival */ }
+    return { type: "mode", mode: "survival", session: Date.now() };
+  });
   const [studioTab, setStudioTab] = useState<"game" | "mod" | "mine" | "discover" | null>(null);
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [saves, setSaves] = useState<Saves>(loadSaves);
@@ -1461,9 +1467,9 @@ function ModeCard({ mode, chip, onPlay, onNewWorld }: {
         <ItemIcon id={MODE_ICONS[mode]} size={52} />
         <div className="min-w-0">
           <h3 className="font-display text-lg leading-tight">{info.name}</h3>
-          {mode === "bedwars" && <div className="font-display text-[11px] text-[#3d8fe8]">● PUBLIC · 16 PLAYERS · 4 TEAMS OF 4</div>}
-          {mode === "eggwars" && <div className="font-display text-[11px] text-[#3d8fe8]">● PUBLIC · 8 PLAYERS · 4 TEAMS OF 2</div>}
-          {mode === "bridgeduels" && <div className="font-display text-[11px] text-[#3d8fe8]">● PUBLIC · 1V1 DUEL</div>}
+          {mode === "bedwars" && <div className="font-display text-[11px] text-[#3e7d24]">● PUBLIC · 16 PLAYERS · 4 TEAMS OF 4</div>}
+          {mode === "eggwars" && <div className="font-display text-[11px] text-[#3e7d24]">● PUBLIC · 8 PLAYERS · 4 TEAMS OF 2</div>}
+          {mode === "bridgeduels" && <div className="font-display text-[11px] text-[#3e7d24]">● PUBLIC · 1V1 DUEL</div>}
           {chip && <div className="font-display text-[11px] text-[#3e7d24]">{chip}</div>}
         </div>
       </div>
