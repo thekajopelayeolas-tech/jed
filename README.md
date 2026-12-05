@@ -124,3 +124,4 @@ step-by-step guide. Playing earns 10 coins every 10 minutes, spent on
 capes, trails, actions and player looks.
 
 There is no Nether content, no chat, and no friends/social system.
+# jed
