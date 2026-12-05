@@ -726,6 +726,35 @@ export function GameScreen(p: Props) {
                   ))}
                 </div>
               )}
+              <div className="mt-4 rounded-lg border-2 border-[#1d2733]/15 bg-white/55 p-2">
+                <div className="font-display text-xs mb-2 text-[#4c6070]">Backpack · hotbar</div>
+                <div className="flex flex-wrap gap-1.5" role="toolbar" aria-label="Furnace backpack hotbar">
+                  {hud.hotbar.map((id, i) => (
+                    <button key={i} type="button" className="vc-slot" data-selected={hud.selected === i}
+                      style={{ width: 44, height: 44 }}
+                      aria-label={`Hotbar slot ${i + 1}${id ? `: ${itemName(id)}` : ": empty"}`}
+                      onClick={() => eng()?.select(i)}>
+                      {id && <InventoryIcon id={id} size={32} />}
+                      {id && !hud.creative && (hud.counts[id] ?? 0) > 0 && <span className="vc-count">{hud.counts[id]}</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {(eng()?.smeltableInputs(furnaceKey) ?? []).length === 0 ? (
+                <p className="mt-1 text-sm font-bold text-[#4c6070]">Nothing smeltable yet — raw iron, raw gold, sand and raw food all smelt. You also need coal for fuel (you have {hud.counts["coal"] ?? 0}).</p>
+              ) : (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(eng()?.smeltableInputs(furnaceKey) ?? []).map((id) => (
+                    <button key={id} type="button" className="flex items-center gap-2 rounded-lg border-2 border-[#1d2733]/15 bg-white/60 px-2 py-1.5"
+                      aria-label={`Load one ${itemName(id)} into the furnace`}
+                      onClick={() => { eng()?.furnaceAddInput(furnaceKey, id); setPanelTick((t) => t + 1); }}>
+                      <ItemIcon id={id} size={28} />
+                      <span className="text-xs font-bold">{itemName(id)} × {hud.counts[id] ?? 0}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               <span className="hidden">{panelTick}</span>
             </div>
           </div>
@@ -961,7 +990,7 @@ export function GameScreen(p: Props) {
                   <ItemIcon id={tr.give} size={32} />
                   <span className="text-sm font-bold">{tr.giveCount} × {itemName(tr.give)}</span>
                   <span className="font-display text-[#3e7d24]">→</span>
-                  <ItemIcon id={tr.get} size={32} />
+                                   <ItemIcon id={tr.get} size={32} />
                   <span className="flex-1 text-sm font-bold">{tr.getCount} × {itemName(tr.get)}</span>
                   <button type="button" className="vc-btn vc-btn-green px-3 py-1 text-xs" disabled={!tr.can}
                     style={!tr.can ? { opacity: 0.45, boxShadow: "none" } : undefined}
