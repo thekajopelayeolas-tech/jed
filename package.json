@@ -20,7 +20,9 @@
   "private": true,
   "scripts": {
     "build": "bun ./client/build.mjs",
-    "typecheck": "bun x tsc --noEmit -p client/tsconfig.json"
+    "typecheck": "bun x tsc --noEmit -p client/tsconfig.json",
+    "server": "bun server.ts",
+    "start": "bun server.ts"
   },
   "type": "module"
 }

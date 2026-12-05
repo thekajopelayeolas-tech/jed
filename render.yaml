@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: voxelcraft-multiplayer
+    runtime: bun
+    buildCommand: bun install
+    startCommand: bun server.ts
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: 3001
