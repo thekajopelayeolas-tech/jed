@@ -210,13 +210,11 @@ type Screen =
   | { type: "custom"; creation: Creation; session: number };
 
 export function App() {
-  const [screen, setScreen] = useState<Screen | null>(() => {
-    try {
-      const requested = new URLSearchParams(window.location.search).get("mode") as ModeId | null;
-      if (requested && MODE_ORDER.includes(requested)) return { type: "mode", mode: requested, session: Date.now() };
-    } catch { /* fallback to Survival */ }
-    return { type: "mode", mode: "survival", session: Date.now() };
-  });
+  const [screen, setScreen] = useState<Screen | null>(() => ({
+    type: "mode",
+    mode: "survival",
+    session: Date.now(),
+  }));
   const [studioTab, setStudioTab] = useState<"game" | "mod" | "mine" | "discover" | null>(null);
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [saves, setSaves] = useState<Saves>(loadSaves);
