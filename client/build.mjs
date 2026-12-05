@@ -48,6 +48,8 @@ const html = `<!doctype html>
 mkdirSync("./dist", { recursive: true });
 try { cpSync("./client/assets/tropical-island", "./dist/assets/tropical-island", { recursive: true }); } catch (error) { console.error("Failed to copy tropical island assets:", error); }
 try { cpSync("./client/assets/alex", "./dist/assets/alex", { recursive: true }); } catch (error) { console.error("Failed to copy Alex 2 asset:", error); }
+try { cpSync("./client/assets/models", "./dist/assets/models", { recursive: true }); } catch (error) { console.error("Failed to copy 3D assets:", error); }
+try { cpSync("./client/assets/skins", "./dist/assets/skins", { recursive: true }); } catch (error) { console.error("Failed to copy skin images:", error); }
 try { copyFileSync("./icon.webp", "./dist/icon.webp"); } catch { /* icon is optional */ }
 await Bun.write("./dist/index.html", html);
 console.log("Built dist/index.html");

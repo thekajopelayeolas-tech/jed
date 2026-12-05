@@ -50,6 +50,9 @@ export const SKINS: SkinDef[] = [
   { id: "diego", name: "Diego", skin: "#b9794f", hair: "#2b211b", shirt: "#55a86c", pants: "#415746", cost: 0 },
   { id: "ava", name: "Ava", skin: "#d89f73", hair: "#8a5a2b", shirt: "#df718d", pants: "#6a4a5c", cost: 0 },
   { id: "kofi", name: "Kofi", skin: "#6f4732", hair: "#121212", shirt: "#e0b044", pants: "#67502f", cost: 0 },
+  { id: "dream", name: "Dream", skin: "#d8b39a", hair: "#6a4a32", shirt: "#52a85a", pants: "#3f4f35", cost: 0 },
+  { id: "miles-morales", name: "Miles Morales", skin: "#8d5a3c", hair: "#171717", shirt: "#e02a3f", pants: "#232631", cost: 0 },
+  { id: "symmetrical-dream", name: "Symmetrical Dream", skin: "#d8b39a", hair: "#e4d7c4", shirt: "#6fb2df", pants: "#39475a", cost: 0 },
 ];
 
 export function skinById(id: string): SkinDef {
