@@ -2237,6 +2237,10 @@ export class Engine {
     if (e.code === "KeyG") this.playEmote("spin");
     if (e.code === "KeyV") this.playEmote("sit");
     if (e.code === "KeyB") this.playEmote("bow");
+    if (e.code === "KeyB" && this.teamBattle) {
+      e.preventDefault();
+      window.dispatchEvent(new CustomEvent("voxelcraft-open-shop"));
+    }
     if (e.code === "KeyN") this.playEmote("cheer");
     if (e.code === "KeyF" && this.creative) this.flying = !this.flying;
     if (e.code === "Space") e.preventDefault();
