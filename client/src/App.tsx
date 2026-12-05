@@ -993,10 +993,7 @@ export function App() {
               return (
                 <div key={s.id} className="flex flex-col items-center gap-1 rounded-lg border-[3px] px-2 py-3"
                   style={{ borderColor: selectedSkin ? "#58b02c" : "rgba(29,39,51,0.18)", background: selectedSkin ? "#eaf7e0" : "rgba(255,255,255,0.55)" }}>
-                  {s.id === "dream" || s.id === "miles-morales" || s.id === "symmetrical-dream" ? (
-                    <img src={`./assets/skins/${s.id === "dream" ? "dream.png" : s.id === "miles-morales" ? "miles-morales.png" : "symmetrical-dream.png"}`} alt={s.name}
-                      style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 6, border: "2px solid rgba(29,39,51,0.35)" }} />
-                  ) : <SkinAvatar skin={s} />}
+                  <SkinAvatar skin={s} />
                   <span className="font-display text-sm">{s.name}</span>
                   {selectedSkin ? (
                     <span className="text-xs font-bold text-[#3e7d24]">Wearing it</span>
