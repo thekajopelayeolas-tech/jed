@@ -1196,7 +1196,8 @@ export class Engine {
     const swing = hSpeed > 0.2 ? Math.sin(this.walkPhase) * swingAmp : 0;
     pm.group.position.copy(this.pos);
     pm.group.rotation.set(0, this.yaw + Math.PI, 0);
-    pm.group.scale.set(1, 1, 1);
+    // Scale to villager size for third-person player model
+    pm.group.scale.set(0.82, 0.82, 0.82);
     pm.armL.rotation.z = 0;
     pm.armR.rotation.z = 0;
     if (!this.onGround && !this.flying) {
@@ -1461,8 +1462,8 @@ export class Engine {
   get crouching(): boolean {
     return this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") || this.touchCrouch;
   }
-  private eyeHeight(): number { return this.crouching && !this.flying ? 1.27 : 1.62; }
-  private bodyHeight(): number { return this.crouching && !this.flying ? 1.45 : 1.8; }
+  private eyeHeight(): number { return this.crouching && !this.flying ? 1.05 : 1.38; }
+  private bodyHeight(): number { return this.crouching && !this.flying ? 1.12 : 1.42; }
   /** Team-battle shop: pay generator currency from the backpack for an item. */
   buyBedwarsItem(shopId: string): boolean {
     if (!this.teamBattle || this.bwPhase !== "playing" || this.finishedFlag) return false;
