@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Engine, BEDWARS_SHOP, type CustomSpec, type HudState, type RecordKey, type Settings } from "./engine";
 import { MODE_INFO, type ModeId } from "./worldgen";
-import { BLOCKS, ITEMS, RECIPES, SMELT_IDS, TABLE_RECIPE_IDS, itemName, BLOCK_MAP, ITEM_MAP } from "./blocks";
+import { BLOCKS, ITEMS, RECIPES, SMELT_IDS, itemName, BLOCK_MAP, ITEM_MAP } from "./blocks";
 import { ItemIcon, InventoryIcon, Hearts, HungerBar } from "./ui";
 import type { ModEffects } from "./creator";
 import { EMOTES } from "./cosmetics";
@@ -848,7 +848,7 @@ export function GameScreen(p: Props) {
             {invTab === "Crafting" && canCraft ? (
               <div className="mt-3 grid gap-2">
                 <p className="text-xs font-semibold text-[#4c6070]">Hand crafting — the quick recipes. Bigger builds (tables, furnaces, machines, mod gear) need a crafting table: right-click one to open the full list.</p>
-                {RECIPES.filter((r) => !SMELT_IDS.has(r.id) && !r.cutter && !TABLE_RECIPE_IDS.has(r.id)).map((r) => {
+                {RECIPES.filter((r) => !SMELT_IDS.has(r.id) && !r.cutter && (!r.mod || (effects?.mods ?? []).includes(r.mod))).map((r) => {
                   const can = hud.creative || Object.entries(r.needs).every(([id, n]) => (hud.counts[id] ?? 0) >= n);
                   return (
                     <div key={r.id} className="flex items-center gap-3 rounded-lg border-2 border-[#1d2733]/15 bg-white/60 px-3 py-2">
@@ -946,7 +946,7 @@ export function GameScreen(p: Props) {
                 <>
                   <p className="mt-1 text-sm font-semibold text-[#4c6070]">The full workbench list — every recipe that needs a table (plus anything your active mods add).</p>
                   <div className="mt-3 grid gap-2">
-                    {RECIPES.filter((r) => !SMELT_IDS.has(r.id) && !r.cutter && TABLE_RECIPE_IDS.has(r.id)).map(recipeRow)}
+                    {RECIPES.filter((r) => !SMELT_IDS.has(r.id) && !r.cutter && (!r.mod || (effects?.mods ?? []).includes(r.mod))).map(recipeRow)}
                   </div>
                 </>
               )}
@@ -1001,7 +1001,7 @@ export function GameScreen(p: Props) {
                   <ItemIcon id={tr.give} size={32} />
                   <span className="text-sm font-bold">{tr.giveCount} × {itemName(tr.give)}</span>
                   <span className="font-display text-[#3e7d24]">→</span>
-                                   <ItemIcon id={tr.get} size={32} />
+                  <ItemIcon id={tr.get} size={32} />
                   <span className="flex-1 text-sm font-bold">{tr.getCount} × {itemName(tr.get)}</span>
                   <button type="button" className="vc-btn vc-btn-green px-3 py-1 text-xs" disabled={!tr.can}
                     style={!tr.can ? { opacity: 0.45, boxShadow: "none" } : undefined}

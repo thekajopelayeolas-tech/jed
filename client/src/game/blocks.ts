@@ -474,6 +474,36 @@ export const TABLE_RECIPE_IDS = new Set([
   "note_block", "carved_pumpkin", "jack_o_lantern", "pumpkin_pie", "golden_carrot", "golden_apple",
 ]);
 
+export interface GunDef { mag: number; ammoId: string; fireCd: number; reloadSec: number; recoil: number; spread: number; pellets: number; damage: number; range: number }
+
+export const GUNS: Record<string, GunDef> = {
+  pistol: { mag: 12, ammoId: "bullet", fireCd: 0.28, reloadSec: 1.2, recoil: 0.018, spread: 0.018, pellets: 1, damage: 5, range: 24 },
+  rifle: { mag: 24, ammoId: "bullet", fireCd: 0.12, reloadSec: 1.8, recoil: 0.012, spread: 0.012, pellets: 1, damage: 8, range: 32 },
+  shotgun: { mag: 6, ammoId: "shell", fireCd: 0.75, reloadSec: 2.0, recoil: 0.04, spread: 0.09, pellets: 7, damage: 4, range: 16 },
+  sniper: { mag: 5, ammoId: "heavy_bullet", fireCd: 1.1, reloadSec: 2.6, recoil: 0.055, spread: 0.004, pellets: 1, damage: 16, range: 48 },
+};
+
+export interface VillagerTradeDef { giveId: string; giveCount: number; getId: string; getCount: number }
+export const VILLAGER_TRADES: Record<string, { color: number; trades: VillagerTradeDef[] }> = {
+  farmer: { color: 0x7fb26a, trades: [{ giveId: "wheat", giveCount: 20, getId: "emerald", getCount: 1 }, { giveId: "carrot", giveCount: 16, getId: "emerald", getCount: 1 }] },
+  librarian: { color: 0xe8b88a, trades: [{ giveId: "paper", giveCount: 24, getId: "emerald", getCount: 1 }, { giveId: "emerald", giveCount: 1, getId: "book", getCount: 1 }] },
+  blacksmith: { color: 0x777777, trades: [{ giveId: "coal", giveCount: 16, getId: "emerald", getCount: 1 }, { giveId: "emerald", giveCount: 3, getId: "iron_ingot", getCount: 4 }] },
+  butcher: { color: 0xb87878, trades: [{ giveId: "beef", giveCount: 14, getId: "emerald", getCount: 1 }, { giveId: "emerald", giveCount: 1, getId: "cooked_beef", getCount: 4 }] },
+};
+
+export function requiredPickaxeTier(def: BlockDef): number {
+  if (def.minTier !== undefined) return def.minTier;
+  if (def.tool !== "pickaxe") return -1;
+  if (["coal_ore", "copper_ore", "tin_ore", "stone", "cobblestone", "gravel", "sand", "dirt", "snow", "glass"].includes(def.id)) return 0;
+  if (["iron_ore", "gold_ore", "lapis_ore", "copper_block", "iron_bars", "redstone_ore"].includes(def.id)) return 1;
+  if (["diamond_ore", "emerald_ore", "gold_block", "diamond_block", "emerald_block", "redstone_lamp"].includes(def.id)) return 2;
+  if (def.id === "obsidian") return 3;
+  return def.tool === "pickaxe" ? 0 : -1;
+}
+export function pickaxeNameForTier(tier: number): string {
+  return ["wooden pickaxe", "stone pickaxe", "iron pickaxe", "diamond pickaxe"][tier] ?? "wooden pickaxe";
+}
+
 export const BLOCK_MAP = new Map(BLOCKS.map((b) => [b.id, b]));
 export const ITEM_MAP = new Map(ITEMS.map((i) => [i.id, i]));
 
@@ -545,53 +575,47 @@ export const RECIPES: RecipeDef[] = [
   { id: "boat", out: "boat", outCount: 1, needs: { oak_planks: 5 } },
   { id: "oak_fence", out: "oak_fence", outCount: 3, needs: { oak_planks: 4, stick: 2 } },
   { id: "oak_planks_to_slab", out: "wood_slab", outCount: 6, needs: { oak_planks: 3 } },
+  { id: "stone_slab", out: "stone_slab", outCount: 6, needs: { stone: 3 } },
+  { id: "stone_bricks", out: "stone_bricks", outCount: 4, needs: { stone: 4 } },
+  { id: "wood_stairs", out: "wood_stairs", outCount: 4, needs: { oak_planks: 6 } },
+  { id: "stone_stairs", out: "stone_stairs", outCount: 4, needs: { cobblestone: 6 } },
+  { id: "door", out: "door", outCount: 1, needs: { oak_planks: 6 } },
+  { id: "oak_fence_gate", out: "fence_gate", outCount: 1, needs: { oak_planks: 4, stick: 2 } },
+  { id: "ladder", out: "ladder", outCount: 3, needs: { stick: 7 } },
+  { id: "trapdoor", out: "trapdoor", outCount: 2, needs: { oak_planks: 6 } },
+  { id: "bed_red", out: "bed_red", outCount: 1, needs: { wool_red: 3, oak_planks: 3 } },
+  { id: "bookshelf", out: "bookshelf", outCount: 1, needs: { oak_planks: 6, book: 3 } },
+  { id: "barrel", out: "barrel", outCount: 1, needs: { oak_planks: 6, wood_slab: 2 } },
+  { id: "rail", out: "rail", outCount: 16, needs: { iron_ingot: 6, stick: 1 } },
+  { id: "powered_rail", out: "powered_rail", outCount: 6, needs: { gold_ingot: 6, stick: 1, redstone_dust: 1 } },
+  { id: "minecart", out: "minecart", outCount: 1, needs: { iron_ingot: 5 } },
+  { id: "hopper", out: "hopper", outCount: 1, needs: { iron_ingot: 5, chest: 1 } },
+  { id: "piston", out: "piston", outCount: 1, needs: { oak_planks: 3, cobblestone: 4, iron_ingot: 1, redstone_dust: 1 } },
+  { id: "redstone_lamp", out: "redstone_lamp", outCount: 1, needs: { redstone_dust: 4, glowstone: 1 } },
+  { id: "tnt", out: "tnt", outCount: 1, needs: { sand: 4, gunpowder: 5 } },
+
+  // Built-in mod recipes — displayed only when their mod is active.
+  { id: "mod_guns_pistol", out: "pistol", outCount: 1, needs: { iron_ingot: 6, coal: 2 }, mod: "guns" },
+  { id: "mod_guns_rifle", out: "rifle", outCount: 1, needs: { iron_ingot: 10, redstone_dust: 4, coal: 3 }, mod: "guns" },
+  { id: "mod_guns_shotgun", out: "shotgun", outCount: 1, needs: { iron_ingot: 8, gunpowder: 4, oak_planks: 2 }, mod: "guns" },
+  { id: "mod_guns_sniper", out: "sniper", outCount: 1, needs: { diamond: 4, iron_ingot: 8, redstone_dust: 6 }, mod: "guns" },
+  { id: "mod_guns_bullet", out: "bullet", outCount: 16, needs: { iron_ingot: 2, gunpowder: 2 }, mod: "guns" },
+  { id: "mod_guns_shell", out: "shell", outCount: 8, needs: { iron_ingot: 1, gunpowder: 3 }, mod: "guns" },
+  { id: "mod_guns_heavy_bullet", out: "heavy_bullet", outCount: 8, needs: { iron_ingot: 2, gunpowder: 2, coal: 1 }, mod: "guns" },
+  { id: "mod_jetpack", out: "jetpack", outCount: 1, needs: { iron_ingot: 8, redstone_dust: 4, coal: 8 }, mod: "jetpack" },
+  { id: "mod_speed_boots", out: "speed_boots", outCount: 1, needs: { iron_ingot: 6, redstone_dust: 2, sugar: 2 }, mod: "speed-boots" },
+  { id: "mod_grappling_hook", out: "grappling_hook", outCount: 1, needs: { iron_ingot: 3, string: 4, stick: 2 }, mod: "grappling-hook" },
+  { id: "mod_backpack", out: "backpack", outCount: 1, needs: { leather: 5, string: 2, chest: 1 }, mod: "backpacks" },
+  { id: "mod_big_backpack", out: "big_backpack", outCount: 1, needs: { backpack: 1, leather: 8, iron_ingot: 2 }, mod: "backpacks" },
+  { id: "mod_night_goggles", out: "night_goggles", outCount: 1, needs: { iron_ingot: 4, glass: 2, redstone_dust: 4, lapis: 2 }, mod: "night-vision" },
+  { id: "mod_item_magnet", out: "item_magnet", outCount: 1, needs: { iron_ingot: 4, redstone_dust: 4, lapis: 2 }, mod: "item-magnet" },
+  { id: "mod_weather_wand", out: "weather_wand", outCount: 1, needs: { stick: 1, diamond: 2, water_bucket: 1 }, mod: "weather-control" },
+  { id: "mod_time_wand", out: "time_wand", outCount: 1, needs: { stick: 1, gold_ingot: 4, clock: 1 }, mod: "time-control" },
+  { id: "mod_solar_panel", out: "solar_panel", outCount: 1, needs: { iron_ingot: 3, glass: 3, redstone_dust: 4 }, mod: "solar-power" },
+  { id: "mod_linked_chest", out: "linked_chest", outCount: 1, needs: { chest: 1, ender_pearl: 2, diamond: 2 }, mod: "linked-chests" },
+  { id: "mod_motorboat", out: "motorboat", outCount: 1, needs: { boat: 1, iron_ingot: 4, coal: 3, redstone_dust: 2 }, mod: "motorboat" },
+  { id: "mod_car", out: "car", outCount: 1, needs: { iron_ingot: 10, redstone_dust: 4, coal: 6, oak_planks: 4 }, mod: "cars" },
+  { id: "mod_trident_loyalty", out: "trident_loyalty", outCount: 1, needs: { trident: 1, emerald: 4, diamond: 2 }, mod: "trident-plus" },
+  { id: "mod_trident_riptide", out: "trident_riptide", outCount: 1, needs: { trident: 1, diamond: 4, lapis: 4 }, mod: "trident-plus" },
+  { id: "mod_lucky_block", out: "lucky_block", outCount: 1, needs: { gold_ingot: 4, redstone_dust: 4, gunpowder: 2 }, mod: "lucky-blocks" },
 ];
-
-// Gun definitions
-export interface GunDef {
-  mag: number;
-  ammoId: string;
-  fireCd: number;
-  reloadSec: number;
-  recoil: number;
-  spread: number;
-  pellets: number;
-  damage: number;
-  range: number;
-}
-
-export const GUNS: Record<string, GunDef> = {
-  pistol: { mag: 12, ammoId: "bullet", fireCd: 0.28, reloadSec: 1.2, recoil: 0.018, spread: 0.018, pellets: 1, damage: 5, range: 24 },
-  rifle: { mag: 24, ammoId: "bullet", fireCd: 0.12, reloadSec: 1.8, recoil: 0.012, spread: 0.012, pellets: 1, damage: 8, range: 32 },
-  shotgun: { mag: 6, ammoId: "shell", fireCd: 0.75, reloadSec: 2.0, recoil: 0.04, spread: 0.09, pellets: 7, damage: 4, range: 16 },
-  sniper: { mag: 5, ammoId: "heavy_bullet", fireCd: 1.1, reloadSec: 2.6, recoil: 0.055, spread: 0.004, pellets: 1, damage: 16, range: 48 },
-};
-
-// Villager trade definitions
-export interface VillagerTradeDef {
-  giveId: string;
-  giveCount: number;
-  getId: string;
-  getCount: number;
-}
-
-export const VILLAGER_TRADES: Record<string, { color: number; trades: VillagerTradeDef[] }> = {
-  farmer: { color: 0x7fb26a, trades: [{ giveId: "wheat", giveCount: 20, getId: "emerald", getCount: 1 }, { giveId: "carrot", giveCount: 16, getId: "emerald", getCount: 1 }] },
-  librarian: { color: 0xe8b88a, trades: [{ giveId: "paper", giveCount: 24, getId: "emerald", getCount: 1 }, { giveId: "emerald", giveCount: 1, getId: "book", getCount: 1 }] },
-  blacksmith: { color: 0x777777, trades: [{ giveId: "coal", giveCount: 16, getId: "emerald", getCount: 1 }, { giveId: "emerald", giveCount: 3, getId: "iron_ingot", getCount: 4 }] },
-  butcher: { color: 0xb87878, trades: [{ giveId: "beef", giveCount: 14, getId: "emerald", getCount: 1 }, { giveId: "emerald", giveCount: 1, getId: "cooked_beef", getCount: 4 }] },
-};
-
-export function requiredPickaxeTier(def: BlockDef): number {
-  if (def.minTier !== undefined) return def.minTier;
-  if (def.tool !== "pickaxe") return -1;
-  if (["coal_ore", "copper_ore", "tin_ore", "stone", "cobblestone", "gravel", "sand", "dirt", "snow", "glass"].includes(def.id)) return 0;
-  if (["iron_ore", "gold_ore", "lapis_ore", "copper_block", "iron_bars", "redstone_ore"].includes(def.id)) return 1;
-  if (["diamond_ore", "emerald_ore", "gold_block", "diamond_block", "emerald_block", "redstone_lamp"].includes(def.id)) return 2;
-  if (["obsidian"].includes(def.id)) return 3;
-  return def.tool === "pickaxe" ? 0 : -1;
-}
-
-export function pickaxeNameForTier(tier: number): string {
-  return ["wooden pickaxe", "stone pickaxe", "iron pickaxe", "diamond pickaxe"][tier] ?? "wooden pickaxe";
-}
