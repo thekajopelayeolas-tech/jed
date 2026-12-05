@@ -127,6 +127,17 @@ export function GameScreen(p: Props) {
 
   useEffect(() => { engineRef.current?.setSettings(p.settings); }, [p.settings]);
 
+  useEffect(() => {
+    const openTeamShop = () => {
+      if (p.mode !== "bedwars" && p.mode !== "eggwars") return;
+      eng()?.setUiOpen(true);
+      setShopOpen(true);
+      if (document.pointerLockElement) document.exitPointerLock();
+    };
+    window.addEventListener("voxelcraft-open-shop", openTeamShop);
+    return () => window.removeEventListener("voxelcraft-open-shop", openTeamShop);
+  }, [p.mode]);
+
   // While the furnace panel is open, re-render a few times a second so
   // the smelting progress and fuel burn-down visibly advance.
   useEffect(() => {
