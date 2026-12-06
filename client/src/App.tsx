@@ -210,11 +210,7 @@ type Screen =
   | { type: "custom"; creation: Creation; session: number };
 
 export function App() {
-  const [screen, setScreen] = useState<Screen | null>(() => ({
-    type: "mode",
-    mode: "survival",
-    session: Date.now(),
-  }));
+  const [screen, setScreen] = useState<Screen | null>(() => null);
   const [studioTab, setStudioTab] = useState<"game" | "mod" | "mine" | "discover" | null>(null);
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [saves, setSaves] = useState<Saves>(loadSaves);
@@ -1104,7 +1100,7 @@ export function App() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-bold leading-tight">{trail.name}</div>
-                    <div className="text-[11px] font-semibold text-[#4c6070]">{owned ? "Owned" : `${trail.cost} coins`}</div>
+                    <div className="text-[11px] font-semibold leading-snug text-[#4c6070]">{owned ? "Owned" : `${trail.cost} coins`}</div>
                   </div>
                   {worn ? (
                     <button type="button" className="vc-btn vc-btn-white px-2.5 py-1 text-xs" aria-label={`Turn off the ${trail.name}`}
