@@ -51,6 +51,21 @@ export interface Settings {
   /** Shirt colour override hex, or "" to keep the skin's shirt. */
   outfit?: string;
 }
+
+/** Local checkpoint for resuming a built-in Survival or Creative world. */
+export interface PlayerSaveState {
+  position: [number, number, number];
+  yaw: number;
+  pitch: number;
+  counts: Record<string, number>;
+  hotbar: string[];
+  selected: number;
+  durability: Record<string, number>;
+  enchants: Record<string, Record<string, number>>;
+  everHad: string[];
+  xpTotal: number;
+  flying: boolean;
+}
 export type RecordKey = "parkour_best_ms" | "spleef_wins" | "arena_best_wave" | "sky_diamonds" | "bedwars_wins" | "eggwars_wins" | "bridgeduels_wins" | "coins";
 
 /** Bed Wars shop catalogue: bought with generator currency held in the backpack. */
@@ -806,6 +821,7 @@ export class Engine {
     custom: CustomSpec | null = null,
     effects: ModEffects = NO_EFFECTS,
     chestData: Record<string, Record<string, number>> = {},
+    playerSave?: PlayerSaveState,
   ) {
     // Chest contents saved with the world (restored by the shell).
     for (const [k, v] of Object.entries(chestData)) this.chests.set(k, { ...v });
@@ -932,6 +948,7 @@ export class Engine {
     this.makeClouds();
     this.resetPlayer();
     this.setupMode();
+    if (playerSave && (mode === "survival" || mode === "creative")) this.restorePlayerSave(playerSave);
     this.bindInput();
     this.resize();
     window.addEventListener("resize", this.resize);
@@ -1424,6 +1441,58 @@ export class Engine {
     if (this.creative) return 999;
     return this.counts[id] ?? 0;
   }
+  getPlayerSaveState(): PlayerSaveState | null {
+    if (this.mode !== "survival" && this.mode !== "creative") return null;
+    return {
+      position: [this.pos.x, this.pos.y, this.pos.z],
+      yaw: this.yaw,
+      pitch: this.pitch,
+      counts: { ...this.counts },
+      hotbar: [...this.hotbar],
+      selected: this.selected,
+      durability: Object.fromEntries(this.durability),
+      enchants: Object.fromEntries([...this.enchants].map(([id, levels]) => [id, { ...levels }])),
+      everHad: [...this.everHadSet],
+      xpTotal: this.xpTotal,
+      flying: this.flying,
+    };
+  }
+  private restorePlayerSave(save: PlayerSaveState) {
+    const validItem = (id: string) => ITEM_MAP.has(id) || BLOCK_MAP.has(id);
+    if (Array.isArray(save.position) && save.position.length === 3 && save.position.every(Number.isFinite)) {
+      const [x, y, z] = save.position;
+      this.pos.set(x, Math.min(this.world.sy - 3, Math.max(1, y)), z);
+      if (this.world instanceof ChunkWorld) this.world.setCenter(x, z);
+      let guard = 0;
+      while (this.collidesH(this.pos, 1.8) && guard++ < 20 && this.pos.y < this.world.sy - 3) this.pos.y += 1;
+      this.fallStart = this.pos.y;
+    }
+    if (Number.isFinite(save.yaw)) this.yaw = save.yaw;
+    if (Number.isFinite(save.pitch)) this.pitch = Math.max(-1.55, Math.min(1.55, save.pitch));
+    this.counts = {};
+    for (const [id, count] of Object.entries(save.counts ?? {})) {
+      if (validItem(id) && Number.isFinite(count) && count > 0) this.counts[id] = Math.floor(count);
+    }
+    this.hotbar = Array.from({ length: 9 }, (_, i) => {
+      const id = save.hotbar?.[i];
+      return typeof id === "string" && (!id || validItem(id)) ? id : "";
+    });
+    this.selected = Number.isFinite(save.selected) ? Math.max(0, Math.min(8, Math.floor(save.selected))) : 0;
+    this.durability.clear();
+    for (const [id, value] of Object.entries(save.durability ?? {})) {
+      if (ITEM_MAP.has(id) && Number.isFinite(value) && value > 0) this.durability.set(id, value);
+    }
+    this.enchants.clear();
+    for (const [id, levels] of Object.entries(save.enchants ?? {})) {
+      if (!ITEM_MAP.has(id) || !levels || typeof levels !== "object") continue;
+      const clean = Object.fromEntries(Object.entries(levels).filter(([, level]) => Number.isFinite(level) && level > 0));
+      if (Object.keys(clean).length) this.enchants.set(id, clean);
+    }
+    this.everHadSet = new Set((save.everHad ?? []).filter((id) => typeof id === "string" && validItem(id)));
+    this.xpTotal = Number.isFinite(save.xpTotal) && save.xpTotal > 0 ? save.xpTotal : 0;
+    this.flying = this.mode === "creative" && !!save.flying;
+    this.vel.set(0, 0, 0);
+  }
   addItem(id: string, n: number) {
     if (n > 0) this.everHadSet.add(id);
     if (this.creative) return;
@@ -1479,7 +1548,16 @@ export class Engine {
   respawn() {
     this.deadFlag = false;
     this.health = 20; this.hunger = 20;
-    this.resetPlayer();
+    if (this.mode === "survival" && this.deathPos && this.deathPos[1] > 1 && this.deathPos[1] < this.world.sy - 2) {
+      this.pos.set(...this.deathPos);
+      let guard = 0;
+      while (this.collidesH(this.pos, 1.8) && guard++ < 20 && this.pos.y < this.world.sy - 3) this.pos.y += 1;
+      this.vel.set(0, 0, 0);
+      this.fallStart = this.pos.y;
+    } else {
+      this.resetPlayer();
+    }
+    this.deathPos = null;
     this.pushHud();
   }
   setTouchMove(x: number, z: number) { this.touchMove = { x, z }; if (x !== 0 || z !== 0) this.noteParkourStart(); }

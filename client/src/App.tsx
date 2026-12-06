@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import { Engine, type CustomSpec, type RecordKey, type Settings } from "./game/engine";
+import { Engine, type CustomSpec, type PlayerSaveState, type RecordKey, type Settings } from "./game/engine";
 import { MODE_INFO, type ModeId } from "./game/worldgen";
 import { GameScreen, type KitId } from "./game/GameScreen";
 import { ItemIcon } from "./game/ui";
@@ -25,6 +25,7 @@ function SafeAreaTopScrim(_props: { backgroundColor?: string }) { return null; }
 
 const LS_SETTINGS = "voxelcraft:settings:v1";
 const LS_SAVES = "voxelcraft:saves:v1";
+const LS_PLAYER_STATES = "voxelcraft:player-states:v1";
 const LS_CHESTS = "voxelcraft:chests:v1";
 const LS_SKINS = "voxelcraft:skins:v1";
 const LS_DAILY = "voxelcraft:daily:v1";
@@ -142,6 +143,7 @@ const NEWS: { date: string; tag: string; title: string; body: string }[] = [
 
 interface ModeSave { seed: number; edits: Record<string, string> }
 type Saves = Record<string, ModeSave>;
+type PlayerSaves = Record<string, PlayerSaveState>;
 
 function loadSettings(): Settings {
   try {
@@ -169,6 +171,13 @@ function loadSaves(): Saves {
     const raw = localStorage.getItem(lsKey(LS_SAVES));
     if (raw) return JSON.parse(raw) as Saves;
   } catch { /* fresh start */ }
+  return {};
+}
+function loadPlayerSaves(): PlayerSaves {
+  try {
+    const raw = localStorage.getItem(lsKey(LS_PLAYER_STATES));
+    if (raw) return JSON.parse(raw) as PlayerSaves;
+  } catch { /* fresh player state */ }
   return {};
 }
 function freshSave(): ModeSave {
@@ -214,6 +223,7 @@ export function App() {
   const [studioTab, setStudioTab] = useState<"game" | "mod" | "mine" | "discover" | null>(null);
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [saves, setSaves] = useState<Saves>(loadSaves);
+  const [playerSaves, setPlayerSaves] = useState<PlayerSaves>(loadPlayerSaves);
   const [chestStore, setChestStore] = useState<ChestStore>(loadChests);
   const [kitPick, setKitPick] = useState(false);
   const [kit, setKit] = useState<KitId>("knight");
@@ -256,6 +266,7 @@ export function App() {
     setAccount(next);
     setSettings(loadSettings());
     setSaves(loadSaves());
+    setPlayerSaves(loadPlayerSaves());
     setChestStore(loadChests());
     setUnlockedSkins(loadUnlockedSkins());
     try { setDailyClaimed(localStorage.getItem(lsKey(LS_DAILY)) === todayKey()); } catch { setDailyClaimed(false); }
@@ -506,6 +517,13 @@ export function App() {
       return next;
     });
   };
+  const handlePlayerSave = (worldKey: string) => (player: PlayerSaveState) => {
+    setPlayerSaves((prev) => {
+      const next = { ...prev, [worldKey]: player };
+      try { localStorage.setItem(lsKey(LS_PLAYER_STATES), JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  };
   const handleRecord = (key: RecordKey, value: number) => {
     if (key === "coins") {
       // Coin awards arrive as deltas and accumulate server-side.
@@ -615,6 +633,8 @@ export function App() {
         modEffects={modEffects}
         chests={chestStore[screen.mode] ?? {}}
         onChestChange={handleChestChange(screen.mode)}
+        playerSave={playerSaves[screen.mode]}
+        onPlayerSave={handlePlayerSave(screen.mode)}
         onEdit={handleEdit(screen.mode)}
         onRecord={handleRecord}
         onSettingsChange={updateSettings}
@@ -843,8 +863,13 @@ export function App() {
                     if (!confirmResetWorlds) { setConfirmResetWorlds(true); return; }
                     setConfirmResetWorlds(false);
                     setSaves({});
+                    setPlayerSaves({});
                     setChestStore({});
-                    try { localStorage.removeItem(lsKey(LS_SAVES)); localStorage.removeItem(lsKey(LS_CHESTS)); } catch { /* ignore */ }
+                    try {
+                      localStorage.removeItem(lsKey(LS_SAVES));
+                      localStorage.removeItem(lsKey(LS_PLAYER_STATES));
+                      localStorage.removeItem(lsKey(LS_CHESTS));
+                    } catch { /* ignore */ }
                     pushToast("Saved worlds reset — fresh worlds next time you play.");
                   }}>
                   {confirmResetWorlds ? "Tap again to confirm reset" : "Reset saved worlds"}

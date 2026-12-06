@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Engine, BEDWARS_SHOP, type CustomSpec, type HudState, type RecordKey, type Settings } from "./engine";
+import { Engine, BEDWARS_SHOP, type CustomSpec, type HudState, type PlayerSaveState, type RecordKey, type Settings } from "./engine";
 import { MODE_INFO, type ModeId } from "./worldgen";
 import { BLOCKS, ITEMS, RECIPES, SMELT_IDS, itemName, BLOCK_MAP, ITEM_MAP } from "./blocks";
 import { ItemIcon, InventoryIcon, Hearts, HungerBar } from "./ui";
@@ -32,6 +32,9 @@ interface Props {
   onActivity: (kind: string, id: string, n: number) => void;
   /** Quest/shop rewards to deliver into this game on start. */
   pendingRewards?: { items: Record<string, number>; xp: number } | null;
+  /** Saved Survival / Creative player checkpoint. */
+  playerSave?: PlayerSaveState;
+  onPlayerSave?: (state: PlayerSaveState) => void;
 }
 
 const INV_TABS = ["All", "Blocks", "Nature", "Building", "Tools", "Gear", "Food", "Misc"] as const;
@@ -113,17 +116,36 @@ export function GameScreen(p: Props) {
         if (document.pointerLockElement) document.exitPointerLock();
       },
       onActivity: (kind, id, n) => cbRef.current.onActivity(kind, id, n),
-    }, false, p.custom ?? null, p.modEffects, p.chests ?? {});
+    }, false, p.custom ?? null, p.modEffects, p.chests ?? {}, p.playerSave);
     engineRef.current = engine;
     if (p.pendingRewards && (Object.keys(p.pendingRewards.items).length > 0 || p.pendingRewards.xp > 0)) {
       engine.grantBonus(p.pendingRewards.items, p.pendingRewards.xp);
     }
     if (p.mode === "arena") engine.setKit(p.custom?.config.kit && p.custom.config.kit !== "none" ? p.custom.config.kit : p.kit);
     if (engine.isTouch()) engine.startTouch();
-    return () => { engine.dispose(); engineRef.current = null; };
+    return () => {
+      const state = engine.getPlayerSaveState();
+      if (state) cbRef.current.onPlayerSave?.(state);
+      engine.dispose();
+      engineRef.current = null;
+    };
     // Engine is created once per mount; the parent remounts for a new session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!p.onPlayerSave || (p.mode !== "survival" && p.mode !== "creative")) return;
+    const save = () => {
+      const state = engineRef.current?.getPlayerSaveState();
+      if (state) cbRef.current.onPlayerSave?.(state);
+    };
+    const timer = window.setInterval(save, 2000);
+    window.addEventListener("pagehide", save);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pagehide", save);
+    };
+  }, [p.mode]);
 
   useEffect(() => { engineRef.current?.setSettings(p.settings); }, [p.settings]);
 
