@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Engine, BEDWARS_SHOP, type CustomSpec, type HudState, type PlayerSaveState, type RecordKey, type Settings } from "./engine";
+import { Engine, BEDWARS_SHOP, type ArmorSlot, type CustomSpec, type HudState, type PlayerSaveState, type RecordKey, type Settings } from "./engine";
 import { MODE_INFO, type ModeId } from "./worldgen";
 import { BLOCKS, ITEMS, RECIPES, SMELT_IDS, itemName, BLOCK_MAP, ITEM_MAP } from "./blocks";
 import { ItemIcon, InventoryIcon, Hearts, HungerBar } from "./ui";
@@ -867,6 +867,27 @@ export function GameScreen(p: Props) {
               )}
             </div>
 
+            <section className="mt-3 rounded-lg border-2 border-[#1d2733]/15 bg-white/55 p-2" aria-label="Equipped armor">
+              <h3 className="font-display mb-2 text-sm">Armor slots</h3>
+              <div className="grid grid-cols-5 gap-1.5">
+                {([
+                  ["helmet", "Head"], ["chest", "Chest"], ["legs", "Legs"], ["boots", "Boots"], ["shield", "Off-hand"],
+                ] as [ArmorSlot, string][]).map(([slot, label]) => {
+                  const id = hud.armorSlots[slot];
+                  return (
+                    <button key={slot} type="button" className="flex min-w-0 flex-col items-center justify-center rounded-md border-2 border-[#1d2733]/20 bg-white/70 p-1 text-center disabled:opacity-70"
+                      style={{ minHeight: 66 }} disabled={!id}
+                      aria-label={id ? `Unequip ${itemName(id)} from ${label}` : `${label} armor slot empty`}
+                      onClick={() => eng()?.unequipArmor(slot)}>
+                      {id ? <InventoryIcon id={id} size={34} /> : <span className="font-display text-xl text-[#4c6070]/50">＋</span>}
+                      <span className="text-[10px] font-bold leading-tight">{id ? itemName(id) : label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-1 text-[10px] font-semibold text-[#4c6070]">Tap an armor item below to equip it; tap an occupied slot to unequip.</p>
+            </section>
+
             {invTab === "Crafting" && canCraft ? (
               <div className="mt-3 grid gap-2">
                 <p className="text-xs font-semibold text-[#4c6070]">Hand crafting — the quick recipes. Bigger builds (tables, furnaces, machines, mod gear) need a crafting table: right-click one to open the full list.</p>
@@ -892,7 +913,7 @@ export function GameScreen(p: Props) {
             ) : (
               <>
                 <p className="mt-2 text-xs font-semibold text-[#4c6070]">
-                  Tap an item to put it in hotbar slot {hud.selected + 1}. {hud.creative ? "Creative: everything is unlimited." : "Only items you own are shown."}
+                  Tap armor to equip it; tap other items to put them in hotbar slot {hud.selected + 1}. {hud.creative ? "Creative: everything is unlimited." : "Only items you own are shown."}
                 </p>
                 {visibleItems.length === 0 && (
                   <p className="mt-4 text-sm font-bold text-[#4c6070]">Nothing here yet — go mine or chop something!</p>
@@ -900,11 +921,15 @@ export function GameScreen(p: Props) {
                 <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
                   {visibleItems.map((r) => {
                     const count = hud.counts[r.id] ?? 0;
+                    const armor = ITEM_MAP.get(r.id)?.kind === "armour";
                     return (
                       <button key={r.id} type="button"
                         className="flex flex-col items-center gap-1 rounded-lg border-2 border-[#1d2733]/15 bg-white/60 px-1 py-2"
-                        aria-label={`Put ${itemName(r.id)} in hotbar slot ${hud.selected + 1}`}
-                        onClick={() => eng()?.setHotbarSlot(hud.selected, r.id)}>
+                        aria-label={armor ? `Equip ${itemName(r.id)}` : `Put ${itemName(r.id)} in hotbar slot ${hud.selected + 1}`}
+                        onClick={() => {
+                          const engine = eng();
+                          if (!engine?.equipArmor(r.id)) engine?.setHotbarSlot(hud.selected, r.id);
+                        }}>
                         <InventoryIcon id={r.id} size={40} />
                         <span className="text-[11px] font-bold leading-tight text-center">{itemName(r.id)}</span>
                         <span className="font-display text-[11px] text-[#4c6070]">{hud.creative ? "∞" : `× ${count}`}</span>

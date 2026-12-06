@@ -60,11 +60,27 @@ export interface PlayerSaveState {
   counts: Record<string, number>;
   hotbar: string[];
   selected: number;
+  armorSlots: ArmorSlots;
   durability: Record<string, number>;
   enchants: Record<string, Record<string, number>>;
   everHad: string[];
   xpTotal: number;
   flying: boolean;
+}
+export type ArmorSlot = "helmet" | "chest" | "legs" | "boots" | "shield";
+export type ArmorSlots = Record<ArmorSlot, string>;
+const EMPTY_ARMOR: ArmorSlots = { helmet: "", chest: "", legs: "", boots: "", shield: "" };
+
+function armorSlotForItem(id: string): ArmorSlot | null {
+  if (id === "shield") return "shield";
+  if (id === "jetpack") return "chest";
+  if (id === "night_goggles") return "helmet";
+  if (id === "speed_boots") return "boots";
+  if (id.endsWith("_helmet")) return "helmet";
+  if (id.endsWith("_chest")) return "chest";
+  if (id.endsWith("_legs")) return "legs";
+  if (id.endsWith("_boots")) return "boots";
+  return null;
 }
 export type RecordKey = "parkour_best_ms" | "spleef_wins" | "arena_best_wave" | "sky_diamonds" | "bedwars_wins" | "eggwars_wins" | "bridgeduels_wins" | "coins";
 
@@ -108,6 +124,7 @@ export interface HudState {
   selected: number;
   hotbar: string[];
   counts: Record<string, number>;
+  armorSlots: ArmorSlots;
   creative: boolean;
   flying: boolean;
   locked: boolean;
@@ -585,6 +602,7 @@ export class Engine {
   // inventory
   counts: Record<string, number> = {};
   hotbar: string[] = Array(9).fill("");
+  private armorSlots: ArmorSlots = { ...EMPTY_ARMOR };
   selected = 0;
   creative: boolean;
 
@@ -766,16 +784,62 @@ export class Engine {
     if (id === this.heldModelId) return;
     this.heldModelId = id;
     const request = ++this.heldModelRequest;
-    this.heldModelRoot.clear();
+    this.clearHeldModel();
+    if (!id) return;
+    const fallback = this.makeHeldFallback(id);
+    if (fallback) this.heldModelRoot.add(fallback);
     const file = heldModelFile(id);
     if (!file) return;
     const scale = file === "arrow" ? 0.18 : file === "rowing_boat" ? 0.2 : 0.27;
     void this.loadGlbAsset(file, scale).then((asset) => {
       if (!asset || this.disposed || request !== this.heldModelRequest) return;
+      this.clearHeldModel();
       const model = asset.clone(true);
-      model.position.set(0.06, -0.15, -0.08);
+      model.position.set(0.06, -0.15, 0.18);
       this.heldModelRoot.add(model);
     });
+  }
+
+  private makeHeldFallback(id: string): THREE.Group | null {
+    const block = BLOCK_MAP.get(id);
+    const item = ITEM_MAP.get(id);
+    const tile = block?.tiles[0] ?? item?.tile;
+    if (!tile) return null;
+    const uv = tileUV(tile);
+    const group = new THREE.Group();
+    group.name = "held-item-fallback";
+    group.userData.heldFallback = true;
+    for (const turn of [0, Math.PI / 2]) {
+      const geometry = new THREE.PlaneGeometry(0.32, 0.32);
+      const coords = geometry.getAttribute("uv");
+      for (let i = 0; i < coords.count; i++) {
+        coords.setXY(i,
+          uv.u0 + coords.getX(i) * (uv.u1 - uv.u0),
+          uv.v0 + coords.getY(i) * (uv.v1 - uv.v0),
+        );
+      }
+      coords.needsUpdate = true;
+      const plane = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+        map: this.atlasTex, alphaTest: 0.12, side: THREE.DoubleSide,
+      }));
+      plane.rotation.y = turn;
+      group.add(plane);
+    }
+    group.position.set(0.06, -0.18, 0.18);
+    return group;
+  }
+
+  private clearHeldModel() {
+    for (const child of this.heldModelRoot.children) {
+      if (!child.userData.heldFallback) continue;
+      child.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        object.geometry.dispose();
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) material.dispose();
+      });
+    }
+    this.heldModelRoot.clear();
   }
 
   private spawnArrow(start: THREE.Vector3, velocity: THREE.Vector3, options: { hostile?: boolean; dmg?: number } = {}) {
@@ -1437,6 +1501,25 @@ export class Engine {
     this.selected = i;
     this.pushHud();
   }
+  equipArmor(id: string): boolean {
+    const slot = armorSlotForItem(id);
+    if (!slot || (!this.creative && (this.counts[id] ?? 0) <= 0)) return false;
+    const old = this.armorSlots[slot];
+    if (!this.creative) {
+      this.counts[id] = (this.counts[id] ?? 0) - 1;
+      if (old) this.addItem(old, 1);
+    }
+    this.armorSlots[slot] = id;
+    this.pushHud();
+    return true;
+  }
+  unequipArmor(slot: ArmorSlot) {
+    const id = this.armorSlots[slot];
+    if (!id) return;
+    this.armorSlots[slot] = "";
+    if (!this.creative) this.addItem(id, 1);
+    this.pushHud();
+  }
   getCount(id: string): number {
     if (this.creative) return 999;
     return this.counts[id] ?? 0;
@@ -1450,6 +1533,7 @@ export class Engine {
       counts: { ...this.counts },
       hotbar: [...this.hotbar],
       selected: this.selected,
+      armorSlots: { ...this.armorSlots },
       durability: Object.fromEntries(this.durability),
       enchants: Object.fromEntries([...this.enchants].map(([id, levels]) => [id, { ...levels }])),
       everHad: [...this.everHadSet],
@@ -1478,6 +1562,12 @@ export class Engine {
       return typeof id === "string" && (!id || validItem(id)) ? id : "";
     });
     this.selected = Number.isFinite(save.selected) ? Math.max(0, Math.min(8, Math.floor(save.selected))) : 0;
+    this.armorSlots = { ...EMPTY_ARMOR };
+    for (const [slot, id] of Object.entries(save.armorSlots ?? {})) {
+      if (slot in this.armorSlots && armorSlotForItem(id) === slot && ITEM_MAP.has(id)) {
+        this.armorSlots[slot as ArmorSlot] = id;
+      }
+    }
     this.durability.clear();
     for (const [id, value] of Object.entries(save.durability ?? {})) {
       if (ITEM_MAP.has(id) && Number.isFinite(value) && value > 0) this.durability.set(id, value);
@@ -5599,12 +5689,11 @@ export class Engine {
   // ---------- damage / death ----------
   private armourPoints(): number {
     let pts = this.kitArmour;
-    for (const [id, n] of Object.entries(this.counts)) {
-      if (n <= 0) continue;
+    for (const id of Object.values(this.armorSlots)) {
+      if (!id) continue;
       const it = ITEM_MAP.get(id);
       if (it?.kind === "armour") pts += it.armour ?? 0;
     }
-    if ((this.counts["shield"] ?? 0) > 0) pts += 0; // shield armour already in its def via counts loop
     return Math.min(24, pts);
   }
   private damagePlayer(amount: number, from?: THREE.Vector3) {
@@ -5885,7 +5974,7 @@ export class Engine {
     }
     const sprint = !crouch && (this.sprintLatch || this.touchMove.z <= -0.95);
     const baseSpeed = this.mode === "parkour" ? 5.4 : 4.4;
-    const bootsMul = (this.counts["speed_boots"] ?? 0) > 0 ? 1.55 : 1;
+    const bootsMul = (this.counts["speed_boots"] ?? 0) > 0 || this.armorSlots.boots === "speed_boots" ? 1.55 : 1;
     const speed = baseSpeed * (sprint ? 1.5 : 1) * (crouch ? 0.55 : 1) * (inWater ? 0.6 : 1) * this.effects.speed * bootsMul;
     // Forward (-z local) and right vectors rotated by yaw.
     const fwdX = -Math.sin(this.yaw), fwdZ = -Math.cos(this.yaw);
@@ -5946,7 +6035,7 @@ export class Engine {
           }
         }
         // Jetpack (mod): hold jump in the air to burn coal and climb.
-        if (jumpHeld && !this.onGround && (this.counts["jetpack"] ?? 0) > 0) {
+        if (jumpHeld && !this.onGround && ((this.counts["jetpack"] ?? 0) > 0 || this.armorSlots.chest === "jetpack")) {
           this.jetpackFuelT -= dt;
           if (this.creative || (this.counts["coal"] ?? 0) > 0 || this.jetpackFuelT > 0) {
             if (this.jetpackFuelT <= 0) {
@@ -6309,7 +6398,7 @@ export class Engine {
   private daylight(): number {
     if (!this.dayCycleActive()) return 1;
     // Night-vision goggles (item or mod) keep the world readable after dark.
-    const floor = this.effects.nightVision || (this.counts["night_goggles"] ?? 0) > 0 ? 0.55 : 0.07;
+    const floor = this.effects.nightVision || (this.counts["night_goggles"] ?? 0) > 0 || this.armorSlots.helmet === "night_goggles" ? 0.55 : 0.07;
     const d = Math.max(floor, Math.min(1, this.sunEl() * 1.5 + 0.28));
     return this.raining ? d * 0.72 : d;
   }
@@ -7203,7 +7292,19 @@ export class Engine {
     };
   }
 
+  private pruneEmptyInventory() {
+    for (const [id, count] of Object.entries(this.counts)) {
+      if (!Number.isFinite(count) || count <= 0) delete this.counts[id];
+    }
+    if (this.creative) return;
+    for (let i = 0; i < this.hotbar.length; i++) {
+      const id = this.hotbar[i];
+      if (id && (this.counts[id] ?? 0) <= 0) this.hotbar[i] = "";
+    }
+  }
+
   private pushHud() {
+    this.pruneEmptyInventory();
     const { objective, stat } = this.objectiveText();
     this.events.onHud({
       health: this.health,
@@ -7211,6 +7312,7 @@ export class Engine {
       selected: this.selected,
       hotbar: [...this.hotbar],
       counts: { ...this.counts },
+      armorSlots: { ...this.armorSlots },
       creative: this.creative,
       flying: this.flying,
       locked: this.locked,
