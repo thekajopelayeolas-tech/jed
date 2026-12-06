@@ -158,7 +158,7 @@ export function GameScreen(p: Props) {
   const closeInventory = () => { setInvOpen(false); eng()?.resume(); };
   const openPause = () => { eng()?.setUiOpen(true); setPaused(true); if (document.pointerLockElement) document.exitPointerLock(); };
   const resumeGame = () => { setPaused(false); eng()?.resume(); };
-  const canCraft = p.mode === "survival" || p.mode === "sky";
+  const canCraft = p.mode === "survival" || p.mode === "sky" || p.mode === "oneblock";
 
   const catalogue = useMemo(() => {
     const rows: { id: string; cat: string }[] = [
@@ -244,7 +244,7 @@ export function GameScreen(p: Props) {
       )}
 
       {/* Top-right buttons (touch + mouse) */}
-      <div className="absolute right-2 top-2 flex gap-2">
+      <div className="absolute right-2 top-2 z-30 flex gap-2">
         {(p.mode === "bedwars" || p.mode === "eggwars") && hud?.bedwars?.phase === "playing" && (
           <button type="button" aria-label={`Open the ${p.mode === "eggwars" ? "Egg Wars" : "Bed Wars"} shop`} className="vc-touchbtn" style={{ width: 46, height: 46, background: "rgba(88,176,44,0.75)" }}
             onClick={() => { eng()?.setUiOpen(true); setShopOpen(true); if (document.pointerLockElement) document.exitPointerLock(); }}>

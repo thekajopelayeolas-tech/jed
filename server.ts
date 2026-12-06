@@ -118,7 +118,19 @@ Bun.serve({
     const dist = join(import.meta.dir, "dist");
     let path = url.pathname === "/" ? "/index.html" : url.pathname;
     const file = join(dist, path.replace(/^\/+/, ""));
-    if (existsSync(file)) return new Response(readFileSync(file));
+    if (existsSync(file)) {
+      const bytes = readFileSync(file);
+      const mime = path.endsWith(".html") ? "text/html; charset=utf-8"
+        : path.endsWith(".js") ? "text/javascript; charset=utf-8"
+        : path.endsWith(".css") ? "text/css; charset=utf-8"
+        : path.endsWith(".glb") ? "model/gltf-binary"
+        : path.endsWith(".json") ? "application/json; charset=utf-8"
+        : path.endsWith(".png") ? "image/png"
+        : path.endsWith(".webp") ? "image/webp"
+        : path.endsWith(".jpg") || path.endsWith(".jpeg") ? "image/jpeg"
+        : "application/octet-stream";
+      return new Response(bytes, { headers: { "Content-Type": mime } });
+    }
     return new Response("Not found", { status: 404 });
   },
   websocket: {
