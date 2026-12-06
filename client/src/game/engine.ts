@@ -156,6 +156,23 @@ export interface FurnaceState {
   outputId: string; outputCount: number;
 }
 
+/** GLB models used for matching held items; tier variants share their base tool model. */
+function heldModelFile(id: string): string | null {
+  const kind = ITEM_MAP.get(id)?.kind;
+  if (kind === "axe" || id.endsWith("_axe")) return "axe";
+  if (kind === "pickaxe" || id.endsWith("_pickaxe")) return "pickaxe";
+  if (kind === "shovel" || id.endsWith("_shovel")) return "shovel";
+  if (kind === "sword" || id.endsWith("_sword")) return "sword";
+  if (kind === "hoe" || id.endsWith("_hoe")) return "hoe";
+  const named: Record<string, string> = {
+    arrow: "arrow", bow: "bow", fishing_rod: "fishing_rod", shield: "shield_rectangle",
+    boat: "rowing_boat", motorboat: "rowing_boat", car: "future_racer",
+    anvil: "anvil", crafting_table: "workbench", torch: "wall_torch",
+  };
+  if (id.startsWith("bed_")) return "bed_single_b";
+  return named[id] ?? null;
+}
+
 const FACES: {
   dir: [number, number, number];
   shade: number;
@@ -522,6 +539,9 @@ export class Engine {
   private crackTex: THREE.Texture;
   private crackStage = -1;
   private armGroup = new THREE.Group();
+  private heldModelRoot = new THREE.Group();
+  private heldModelId = "";
+  private heldModelRequest = 0;
   private armSkinMat = new THREE.MeshLambertMaterial({ color: 0xe8b88a });
   private armShirtMat = new THREE.MeshLambertMaterial({ color: 0x3d8fe8 });
   private highlight: THREE.LineSegments;
@@ -590,7 +610,7 @@ export class Engine {
   private mineHintMsgAt = -99;
 
   private bots: Bot[] = [];
-  private arrows: { mesh: THREE.Mesh; vel: THREE.Vector3; hostile?: boolean; dmg?: number }[] = [];
+  private arrows: { mesh: THREE.Object3D; vel: THREE.Vector3; hostile?: boolean; dmg?: number }[] = [];
   private particles: { points: THREE.Points; vel: Float32Array; life: number; rise?: boolean }[] = [];
   private clouds: THREE.Mesh[] = [];
   private elapsed = 0;
@@ -634,6 +654,7 @@ export class Engine {
   private bdBot: Bot | null = null;
   private bdResetT = 0;
   private obCount = 0;
+  private obNextChestAt = 20;
 
   // Minecraft-style living-world systems (day/night, XP, durability,
   // farming, redstone, weather). All overworld — no Nether anything.
@@ -725,6 +746,44 @@ export class Engine {
     return promise;
   }
 
+  private updateHeldModel() {
+    const id = this.heldId();
+    if (id === this.heldModelId) return;
+    this.heldModelId = id;
+    const request = ++this.heldModelRequest;
+    this.heldModelRoot.clear();
+    const file = heldModelFile(id);
+    if (!file) return;
+    const scale = file === "arrow" ? 0.18 : file === "rowing_boat" ? 0.2 : 0.27;
+    void this.loadGlbAsset(file, scale).then((asset) => {
+      if (!asset || this.disposed || request !== this.heldModelRequest) return;
+      const model = asset.clone(true);
+      model.position.set(0.06, -0.15, -0.08);
+      this.heldModelRoot.add(model);
+    });
+  }
+
+  private spawnArrow(start: THREE.Vector3, velocity: THREE.Vector3, options: { hostile?: boolean; dmg?: number } = {}) {
+    const fallback = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 0.06, 0.5),
+      new THREE.MeshLambertMaterial({ color: 0xd8c9a0 }),
+    );
+    fallback.position.copy(start);
+    fallback.lookAt(start.clone().add(velocity));
+    this.scene.add(fallback);
+    const arrow = { mesh: fallback as THREE.Object3D, vel: velocity, ...options };
+    this.arrows.push(arrow);
+    void this.loadGlbAsset("arrow", 0.22).then((asset) => {
+      if (!asset || this.disposed || !this.arrows.includes(arrow)) return;
+      const model = asset.clone(true);
+      model.position.copy(arrow.mesh.position);
+      model.quaternion.copy(arrow.mesh.quaternion);
+      this.scene.remove(arrow.mesh);
+      this.scene.add(model);
+      arrow.mesh = model;
+    });
+  }
+
   /** Bed Wars and Egg Wars share the team-battle machinery (beds vs eggs). */
   private get teamBattle(): boolean {
     return this.mode === "bedwars" || this.mode === "eggwars";
@@ -761,6 +820,7 @@ export class Engine {
     this.creative = mode === "creative";
     this.custom = custom;
     this.effects = custom ? custom.effects : effects;
+    this.obNextChestAt = this.effects.obLuck ? 12 : 20;
     const cfg = custom?.config;
     this.islandsWorld = cfg?.biome === "islands" && (mode === "survival" || mode === "creative");
     const gen = generate(mode, seed, edits, {
@@ -826,7 +886,7 @@ export class Engine {
       sleeve.position.y = 0.12;
       const hand = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.22, 0.15), this.armSkinMat);
       hand.position.y = -0.16;
-      this.armGroup.add(sleeve, hand);
+      this.armGroup.add(sleeve, hand, this.heldModelRoot);
       this.armGroup.position.set(0.52, -0.52, -0.75);
       this.armGroup.rotation.set(0.35, 0, 0.12);
       this.armGroup.visible = !preview;
@@ -2201,7 +2261,10 @@ export class Engine {
       const n = Number(e.code.slice(5));
       if (n >= 1 && n <= 9) this.select(n - 1);
     }
-    if (e.code === "KeyE") { e.preventDefault(); this.events.onInventoryRequest(); }
+    if (e.code === "KeyE") {
+      e.preventDefault();
+      if (!this.crouching) this.events.onInventoryRequest();
+    }
     if (e.code === "KeyR") this.reloadGun();
     if (e.code === "KeyM") this.events.onMapRequest();
     if (e.code === "KeyT") this.toggleThirdPerson();
@@ -2921,13 +2984,9 @@ export class Engine {
       // A ring of arrows flies outward.
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.5), new THREE.MeshLambertMaterial({ color: 0xd8c9a0 }));
         const start = new THREE.Vector3(x + 0.5, y + 1, z + 0.5);
-        mesh.position.copy(start);
-        this.scene.add(mesh);
         const vel = new THREE.Vector3(Math.cos(a) * 13, 5.5, Math.sin(a) * 13);
-        mesh.lookAt(start.clone().add(vel));
-        this.arrows.push({ mesh, vel });
+        this.spawnArrow(start, vel);
       }
       return;
     }
@@ -3240,6 +3299,11 @@ export class Engine {
   }
   private doUse() {
     if (this.finishedFlag || this.deadFlag || this.uiOpen) return;
+    if (this.crouching) {
+      this.setMessage("Stand up to open or use things.");
+      this.pushHud();
+      return;
+    }
     this.sfx.ensure();
     const id = this.heldId();
     const item = this.heldItem();
@@ -3472,12 +3536,8 @@ export class Engine {
       if (!this.creative && (this.counts["arrow"] ?? 0) <= 0) { this.setMessage("No arrows!"); return; }
       if (!this.creative) this.counts["arrow"] = (this.counts["arrow"] ?? 0) - 1;
       const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(this.pitch, this.yaw, 0, "YXZ"));
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.5), new THREE.MeshLambertMaterial({ color: 0xd8c9a0 }));
       const start = this.pos.clone(); start.y += 1.55; start.addScaledVector(dir, 0.5);
-      mesh.position.copy(start);
-      mesh.lookAt(start.clone().add(dir));
-      this.scene.add(mesh);
-      this.arrows.push({ mesh, vel: dir.multiplyScalar(26) });
+      this.spawnArrow(start, dir.multiplyScalar(26));
       this.useTool("bow");
       this.sfx.shoot();
       this.pushHud();
@@ -3490,12 +3550,8 @@ export class Engine {
       if (!this.creative) this.counts["arrow"] = (this.counts["arrow"] ?? 0) - 1;
       this.crossbowCdUntil = this.elapsed + (this.effects.crossbowPlus ? 0.4 : 1.1);
       const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(this.pitch, this.yaw, 0, "YXZ"));
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.5), new THREE.MeshLambertMaterial({ color: 0xb08d57 }));
       const start = this.pos.clone(); start.y += 1.55; start.addScaledVector(dir, 0.5);
-      mesh.position.copy(start);
-      mesh.lookAt(start.clone().add(dir));
-      this.scene.add(mesh);
-      this.arrows.push({ mesh, vel: dir.multiplyScalar(34), dmg: this.effects.crossbowPlus ? 13 : 9 });
+      this.spawnArrow(start, dir.multiplyScalar(34), { dmg: this.effects.crossbowPlus ? 13 : 9 });
       this.useTool(id);
       this.sfx.shoot();
       this.pushHud();
@@ -3907,7 +3963,7 @@ export class Engine {
   }
   /** One Block: the mined block always comes back as a new random block. */
   private obNextId(): string {
-    if (this.obCount > 0 && this.obCount % (this.effects.obLuck ? 12 : 20) === 0) return "chest";
+    if (this.obCount >= this.obNextChestAt) return "chest";
     const tier = Math.floor(this.obCount / 25);
     const pool = ["grass", "dirt", "stone", "oak_log", "sand", "cobblestone", "oak_log", "stone"];
     if (tier >= 1) pool.push("coal_ore", "birch_log", "spruce_log", "gravel", "jungle_log");
@@ -3918,6 +3974,7 @@ export class Engine {
   private obAfterBreak(x: number, y: number, z: number, id: string) {
     const ob = this.meta.oneBlock as [number, number, number];
     if (x !== ob[0] || y !== ob[1] || z !== ob[2]) return;
+    this.obCount += 1;
     if (id === "chest") {
       const loot = ["iron_ingot", "gold_ingot", "diamond", "bread", "arrow", "oak_log", "cobblestone", "cooked_beef"];
       for (let i = 0; i < 2; i++) {
@@ -3927,8 +3984,8 @@ export class Engine {
       }
       this.setMessage("Chest loot! The block returns…");
       this.sfx.checkpoint();
+      this.obNextChestAt = this.obCount + (this.effects.obLuck ? 12 : 20);
     } else {
-      this.obCount += 1;
       if (this.obCount % 10 === 0) this.awardCoins(2);
       if (this.obCount % 25 === 0) {
         this.setMessage(`Phase ${Math.floor(this.obCount / 25) + 1} — richer blocks are appearing!`);
@@ -4937,11 +4994,7 @@ export class Engine {
             const start = b.pos.clone(); start.y += 1.5;
             const target = this.pos.clone(); target.y += 1.1;
             const dir = target.sub(start).normalize();
-            const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.5), new THREE.MeshLambertMaterial({ color: 0xd8c9a0 }));
-            mesh.position.copy(start);
-            mesh.lookAt(start.clone().add(dir));
-            this.scene.add(mesh);
-            this.arrows.push({ mesh, vel: dir.multiplyScalar(19), hostile: true });
+            this.spawnArrow(start, dir.multiplyScalar(19), { hostile: true });
             this.sfx.shoot();
           }
         } else if (b.mob === "witch" || b.mob === "pillager" || b.mob === "stray") {
@@ -4960,11 +5013,7 @@ export class Engine {
               const start = b.pos.clone(); start.y += 1.5;
               const target = this.pos.clone(); target.y += 1.1;
               const dir = target.sub(start).normalize();
-              const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.5), new THREE.MeshLambertMaterial({ color: b.mob === "stray" ? 0xbfe3f2 : 0xd8c9a0 }));
-              mesh.position.copy(start);
-              mesh.lookAt(start.clone().add(dir));
-              this.scene.add(mesh);
-              this.arrows.push({ mesh, vel: dir.multiplyScalar(b.mob === "pillager" ? 24 : 19), hostile: true });
+              this.spawnArrow(start, dir.multiplyScalar(b.mob === "pillager" ? 24 : 19), { hostile: true });
               this.sfx.shoot();
             }
           }
@@ -5722,6 +5771,7 @@ export class Engine {
       const swingPhase = this.mineProgress > 0 ? (this.elapsed % 0.45) / 0.45 : this.armSwing;
       const bob = this.onGround && (Math.abs(this.vel.x) + Math.abs(this.vel.z)) > 0.5
         ? Math.sin(this.elapsed * 9) * 0.025 : 0;
+      this.updateHeldModel();
       this.armGroup.rotation.x = 0.35 - (swinging ? Math.sin(swingPhase * Math.PI) * 0.85 : 0);
       this.armGroup.position.y = -0.52 + bob;
       this.armGroup.visible = !this.uiOpen && !this.finishedFlag;
@@ -6821,12 +6871,8 @@ export class Engine {
     const dir = [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]][orient & 3]!;
     const start = new THREE.Vector3(x + 0.5 + dir[0]!, y + 0.6, z + 0.5 + dir[2]!);
     if (!isDropper && itemId === "arrow") {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.5), new THREE.MeshLambertMaterial({ color: 0xd8c9a0 }));
-      mesh.position.copy(start);
       const vel = new THREE.Vector3(dir[0]! * 20, 1.5, dir[2]! * 20);
-      mesh.lookAt(start.clone().add(vel));
-      this.scene.add(mesh);
-      this.arrows.push({ mesh, vel });
+      this.spawnArrow(start, vel);
       this.sfx.shoot();
     } else {
       this.spawnDrop(itemId, 1, start);
@@ -7050,10 +7096,9 @@ export class Engine {
       }
       case "oneblock": {
         const tier = Math.floor(this.obCount / 25) + 1;
-        const nextChest = (Math.floor(this.obCount / 20) + 1) * 20;
         return {
           objective: "Mine the block — it always comes back as something new. Grow your island!",
-          stat: `Blocks mined: ${this.obCount} · Phase ${tier} · Loot chest at ${nextChest} · ${xyz}`,
+          stat: `Blocks mined: ${this.obCount} · Phase ${tier} · Loot chest at ${this.obNextChestAt} · ${xyz}`,
         };
       }
     }

@@ -258,7 +258,7 @@ export function GameScreen(p: Props) {
           </button>
         )}
         <button type="button" aria-label="Open inventory" className="vc-touchbtn" style={{ width: 46, height: 46 }}
-          onClick={() => { eng()?.setUiOpen(true); setInvOpen(true); if (document.pointerLockElement) document.exitPointerLock(); }}>
+          onClick={() => { if (hud?.crouching) return; eng()?.setUiOpen(true); setInvOpen(true); if (document.pointerLockElement) document.exitPointerLock(); }}>
           Bag
         </button>
         <button type="button" aria-label="Pause game" className="vc-touchbtn" style={{ width: 46, height: 46 }} onClick={openPause}>

@@ -685,13 +685,14 @@ export function App() {
             <ItemIcon id="grass" size={76} />
           </div>
           <h1 className="font-display mt-1 text-[44px] leading-none sm:text-6xl"
-            style={{ color: "#fff", textShadow: "3px 3px 0 #2c5c1a, 6px 6px 0 rgba(29,39,51,0.55)", letterSpacing: 1 }}>
-            VOXEL<span style={{ color: "#f2c14e" }}>CRAFT</span>
+            style={{ color: "#fff", textShadow: "4px 4px 0 #2c5c1a, 8px 8px 0 rgba(29,39,51,0.55), 0 18px 32px rgba(29,39,51,0.24)", letterSpacing: 2 }}>
+            VOXEL<span style={{ color: "#f2c14e", textShadow: "4px 4px 0 #8f6410, 8px 8px 0 rgba(29,39,51,0.55)" }}>CRAFT</span>
           </h1>
-          <p className="mt-3 max-w-md text-[15px] font-bold text-white" style={{ textShadow: "1px 1px 0 rgba(29,39,51,0.65)" }}>
-            Mine, craft and build your way across bright blocky worlds — solo adventures and quick bot minigames.
+          <p className="mt-4 max-w-xl text-[16px] font-extrabold text-white" style={{ textShadow: "2px 2px 0 rgba(29,39,51,0.75)" }}>
+            Explore endless worlds, mine legendary ores, build anything, and survive the night.
           </p>
-          <button type="button" className="vc-btn vc-btn-green mt-5 px-10 py-3 text-2xl" aria-label="Play Survival mode"
+          <button type="button" className="vc-btn vc-btn-green mt-6 px-14 py-4 text-3xl" aria-label="Play Survival mode"
+            style={{ minWidth: 260, borderWidth: 4, boxShadow: "0 7px 0 #1d2733, 0 12px 24px rgba(29,39,51,0.28)", borderRadius: 6 }}
             onClick={() => startGame("survival")}>
             ▶ Play
           </button>
