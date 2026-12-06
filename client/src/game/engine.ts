@@ -692,9 +692,6 @@ export class Engine {
   private compostLevels = new Map<string, number>();
   // Custom player model (third person), emotes, cape and movement trails.
   private playerModel: { group: THREE.Group; legL: THREE.Group; legR: THREE.Group; armL: THREE.Group; armR: THREE.Group; cape: THREE.Mesh | null } | null = null;
-  private tropicalPlayerLoad: Promise<THREE.Group | null> | null = null;
-  private tropicalModels = new Map<string, THREE.Group>();
-  private tropicalSceneLoad: Promise<THREE.Scene | null> | null = null;
   private lastCosmeticSig = "";
   private thirdPerson = false;
   private emote: { id: string; start: number; dur: number } | null = null;
@@ -709,35 +706,23 @@ export class Engine {
   private pearls: { mesh: THREE.Mesh; vel: THREE.Vector3 }[] = [];
   private tridents: { mesh: THREE.Mesh; vel: THREE.Vector3; itemId: string; returning: boolean; age: number }[] = [];
 
-  private loadTropicalScene(): Promise<THREE.Scene | null> {
-    if (this.tropicalSceneLoad) return this.tropicalSceneLoad;
-    this.tropicalSceneLoad = new Promise((resolve) => {
-      const url = new URL("./assets/tropical-island/world.glb", document.baseURI).href;
-      new GLTFLoader().load(url, (gltf) => resolve(gltf.scene), undefined, () => resolve(null));
+  private glbCache = new Map<string, Promise<THREE.Group | null>>();
+  private loadGlbAsset(file: string, scale = 1): Promise<THREE.Group | null> {
+    const key = `${file}:${scale}`;
+    const cached = this.glbCache.get(key);
+    if (cached) return cached;
+    const promise = new Promise<THREE.Group | null>((resolve) => {
+      const url = new URL(`./assets/models/${encodeURIComponent(file)}.glb`, document.baseURI).href;
+      new GLTFLoader().load(url, (gltf) => {
+        const group = gltf.scene.clone(true) as THREE.Group;
+        group.name = file;
+        group.scale.setScalar(scale);
+        group.traverse((obj) => { if (obj instanceof THREE.Mesh) { obj.castShadow = true; obj.receiveShadow = true; } });
+        resolve(group);
+      }, undefined, () => resolve(null));
     });
-    return this.tropicalSceneLoad;
-  }
-
-  private tropicalModel(prefix: string, height: number): Promise<THREE.Group | null> {
-    return this.loadTropicalScene().then((scene) => {
-      if (!scene) return null;
-      let source: THREE.Object3D | null = null;
-      scene.traverse((obj) => { if (!source && obj.name.startsWith(prefix)) source = obj; });
-      if (!source) return null;
-      const model = source.clone(true) as THREE.Group;
-      model.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) { obj.castShadow = true; obj.receiveShadow = true; }
-      });
-      model.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(model);
-      const size = box.getSize(new THREE.Vector3());
-      if (size.y > 0) model.scale.multiplyScalar(height / size.y);
-      model.updateMatrixWorld(true);
-      const normalized = new THREE.Box3().setFromObject(model);
-      model.position.sub(normalized.getCenter(new THREE.Vector3()));
-      model.position.y += height * 0.5;
-      return model;
-    });
+    this.glbCache.set(key, promise);
+    return promise;
   }
 
   /** Bed Wars and Egg Wars share the team-battle machinery (beds vs eggs). */
@@ -924,7 +909,6 @@ export class Engine {
     this.camera.updateProjectionMatrix();
     this.applySkin();
     if (this.cosmeticSig() !== this.lastCosmeticSig) {
-      this.tropicalPlayerLoad = null;
       this.lastCosmeticSig = this.cosmeticSig();
       this.buildPlayerModel();
     }
@@ -982,27 +966,15 @@ export class Engine {
     return tex;
   }
 
-  private loadTropicalPlayer(): Promise<THREE.Group | null> {
-    if (this.tropicalPlayerLoad) return this.tropicalPlayerLoad;
-    this.tropicalPlayerLoad = new Promise((resolve) => {
-      const url = new URL("./assets/tropical-island/world.glb", document.baseURI).href;
-      new GLTFLoader().load(url, (gltf) => {
-        let alex = gltf.scene.getObjectByName("character-a");
-        if (!alex) alex = gltf.scene.getObjectByName("character-a_1");
-        if (!alex) { resolve(null); return; }
-        const group = alex.clone(true) as THREE.Group;
-        group.name = "TropicalAlexPlayer";
-        group.scale.setScalar(0.5185);
-        group.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-          }
-        });
-        resolve(group);
-      }, undefined, () => resolve(null));
-    });
-    return this.tropicalPlayerLoad;
+  private loadSelectedPlayer(): Promise<THREE.Group | null> {
+    const skinFiles: Record<string, string> = {
+      alex: "alex", sam: "sam", jamie: "jamie", riley: "riley",
+      casey: "casey", jordan: "jordan", taylor: "taylor", morgan: "morgan",
+      quinn: "quinn", max: "max", sky: "sky", chidi: "chidi",
+      "alex-2": "alex 2",
+    };
+    const file = skinFiles[this.settings.skin];
+    return file ? this.loadGlbAsset(file, 0.425) : Promise.resolve(null);
   }
 
   /** (Re)builds the third-person player model from the current look:
@@ -1068,20 +1040,20 @@ export class Engine {
     this.playerModel = { group: parts.group, legL: parts.legL, legR: parts.legR, armL: parts.armL, armR: parts.armR, cape: capeMesh };
     this.lastCosmeticSig = this.cosmeticSig();
 
-    // Attach the loaded Alex character as the real third-person player model if available.
-    void this.loadTropicalPlayer().then((tropicalGroup) => {
-      if (!tropicalGroup || !this.playerModel) return;
+    // Attach the selected character GLB as the real third-person player model if available.
+    void this.loadSelectedPlayer().then((selectedGroup) => {
+      if (!selectedGroup || !this.playerModel) return;
       const oldGroup = this.playerModel.group;
-      const legL = tropicalGroup.getObjectByName("leg-left") as THREE.Object3D | undefined;
-      const legR = tropicalGroup.getObjectByName("leg-right") as THREE.Object3D | undefined;
-      const armL = tropicalGroup.getObjectByName("arm-left") as THREE.Object3D | undefined;
-      const armR = tropicalGroup.getObjectByName("arm-right") as THREE.Object3D | undefined;
+      const legL = selectedGroup.getObjectByName("leg-left") as THREE.Object3D | undefined;
+      const legR = selectedGroup.getObjectByName("leg-right") as THREE.Object3D | undefined;
+      const armL = selectedGroup.getObjectByName("arm-left") as THREE.Object3D | undefined;
+      const armR = selectedGroup.getObjectByName("arm-right") as THREE.Object3D | undefined;
       if (!legL || !legR || !armL || !armR) return;
-      tropicalGroup.visible = false;
+      selectedGroup.visible = false;
       this.scene.remove(oldGroup);
-      this.scene.add(tropicalGroup);
+      this.scene.add(selectedGroup);
       this.playerModel = {
-        group: tropicalGroup,
+        group: selectedGroup,
         legL: legL as THREE.Group,
         legR: legR as THREE.Group,
         armL: armL as THREE.Group,
